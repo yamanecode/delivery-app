@@ -1,30 +1,47 @@
 package com.deliverytech.delivery_api.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
+import jakarta.persistence.*;
+import lombok.Data;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+
+@Data
+@Entity
 public class Client {
-    
+
+    /*
+    Using the @Id and @GeneratedValue(strategy = GenerationType.IDENTITY) annotations
+    we define that the id field is the Primary Key (PK) of our
+    Client table.
+    */
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
     private String name;
-    private String lastName;
+    private String email;
+    private String phone;
+    private String address;
+    private boolean active;
 
-    public Client(String name, String lastName) {
-        this.name = name;
-        this.lastName = lastName;
-    }
+    /*
+    TO-DO: add the date the Client was registered in the system
+    private LocalDateTime registrationDate; 
+    SEE UUIDV4, UUID V7, SNOWFLAKE...
+    https://en.wikipedia.org/wiki/Universally_unique_identifier
+    https://medium.com/@dinesharney/understanding-uuid-v4-uuid-v7-snowflake-id-and-nano-id-in-simple-terms-c50acf185b00
+    */
 
-    public String getName() {
-        return name;
-    }
+    /*
+    @JsonIgnore prevents a LazyInitializationException when serializing the Client to JSON,
+    since "orders" is a Lazy collection and the Hibernate session is already closed
+    when Jackson tries to serialize it (open-in-view=false)
+    */
+   @JsonIgnore
+   @OneToMany(mappedBy = "client", cascade = CascadeType.ALL)
+   private List<Order> orders;
 
-    public String setName(String name) {
-        this.name = name;
-        return name;
-    }
-
-    public String getLastName() {
-        return lastName;
-    }
-
-    public String setLastName(String lastName) {
-        this.lastName = lastName;
-        return lastName;
-    }
 }
