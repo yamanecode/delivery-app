@@ -34,6 +34,12 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     List<Product> findByAvailableTrueOrderByPriceAsc();
     List<Product> findByAvailableTrueOrderByPriceDesc();
 
+    List<Product> findByCategoryAndAvailableTrue(String category);
+
+    List<Product> findByNameContainingIgnoreCase(String name);
+    
+    List<Product> findByRestaurantIdAndAvailable(Long restaurantId, Boolean available);
+
     // Custom query - best-selling products
     @Query("""
         SELECT ip.product 

@@ -6,6 +6,8 @@ import org.springframework.stereotype.Repository;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List; 
 import java.util.Optional;
@@ -27,6 +29,14 @@ public interface RestaurantRepository extends JpaRepository<Restaurant, Long> {
 
     // Top 5 restaurants by name (alphabetical order)
     List<Restaurant> findTop5ByOrderByNameAsc();
+
+    // Paginated (used in listRestaurants)
+    Page<Restaurant> findByCategoryAndActive(String category, Boolean active, Pageable pageable);
+    Page<Restaurant> findByCategory(String category, Pageable pageable);
+    Page<Restaurant> findByActive(Boolean active, Pageable pageable);
+    
+    // Used in findRestaurantsByCategory
+    List<Restaurant> findByCategoryAndActiveTrue(String category);
 
     // Custom query - restaurants with products
     @Query("SELECT DISTINCT r FROM Restaurant r JOIN r.products p WHERE r.active = true")
