@@ -104,6 +104,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/products").permitAll()
                 .requestMatchers("/actuator/health").permitAll()
                 .requestMatchers("/actuator/metrics").permitAll()
+                .requestMatchers("/actuator/prometheus").permitAll()
                 .requestMatchers("/h2-console/**").permitAll()
 
                 // All other endpoints
