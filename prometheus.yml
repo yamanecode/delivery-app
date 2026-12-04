@@ -1,0 +1,19 @@
+# Prometheus configuration used by docker-compose.yml (mounted at /etc/prometheus/prometheus.yml).
+# Collects the metrics the Spring Boot Actuator exposes at /actuator/prometheus.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # The API, reached by its docker-compose service name
+  - job_name: delivery-api
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["app:8080"]
+        labels:
+          application: delivery-api
+
+  # Prometheus monitoring itself
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
