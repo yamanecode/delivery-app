@@ -6,6 +6,8 @@ import com.deliverytech.delivery_api.dto.req.ClientReqDTO;
 import com.deliverytech.delivery_api.dto.res.ClientResDTO;
 import com.deliverytech.delivery_api.service.ClientService;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -44,6 +46,12 @@ since it uses the "*" expression
 @Tag(name = "Clients", description = "Client-related operations")
 public class ClientController {
 
+    /*
+    Class logger. Logs automatically receive the correlationId
+    (via CorrelationIdFilter) and the traceId (via Micrometer Tracing) through the MDC.
+    */
+    private static final Logger logger = LoggerFactory.getLogger(ClientController.class);
+
     // injecting the client service
     private final ClientService clientService;
 
@@ -67,7 +75,11 @@ public class ClientController {
     public ResponseEntity<ClientResDTO>
     registerClient(@Valid 
         @RequestBody ClientReqDTO dto) {
+            logger.info("Client registration started");
+
             ClientResDTO client = clientService.registerClient(dto);
+
+            logger.info("Client registered with ID {}", client.getId());
             return ResponseEntity.status(HttpStatus.CREATED).body(client);
     }
 
@@ -76,7 +88,11 @@ public class ClientController {
     */
     @GetMapping
     public ResponseEntity<List<ClientResDTO>> list() {
+        logger.debug("Listing of active clients requested");
+
         List<ClientResDTO> clients = clientService.listActiveClients();
+
+        logger.debug("Listing returned {} clients", clients.size());
         return ResponseEntity.ok(clients);
     }
 
@@ -85,6 +101,7 @@ public class ClientController {
     */
     @GetMapping("/{id}")
     public ResponseEntity<ClientResDTO> findById(@PathVariable Long id) {
+        logger.debug("Lookup of client by ID {}", id);
         return ResponseEntity.ok(clientService.findClientById(id));
     }
 
@@ -95,7 +112,11 @@ public class ClientController {
     public ResponseEntity<ClientResDTO> updateClient(
             @PathVariable Long id,
             @Valid @RequestBody ClientReqDTO dto) {
+        logger.info("Update of client ID {} started", id);
+
         ClientResDTO client = clientService.updateClient(id, dto);
+
+        logger.info("Client ID {} updated", id);
         return ResponseEntity.ok(client);
     }
 
@@ -105,7 +126,11 @@ public class ClientController {
     @PatchMapping("/{id}/status")
     public ResponseEntity<ClientResDTO> toggleClientActive(
             @PathVariable Long id) {
+        logger.info("Status change of client ID {} requested", id);
+
         ClientResDTO client = clientService.toggleClientActive(id);
+
+        logger.info("Status of client ID {} updated", id);
         return ResponseEntity.ok(client);
     }
 
@@ -114,7 +139,23 @@ public class ClientController {
     */
     @GetMapping("/email/{email}")
     public ResponseEntity<ClientResDTO> findByEmail(@PathVariable String email) {
+        logger.debug("Lookup of client by email {}", maskEmail(email));
+
         ClientResDTO client = clientService.findClientByEmail(email);
         return ResponseEntity.ok(client);
     }
+
+    /*
+    Masks the email before writing it to the log (e.g. jo***@domain.com),
+    because email is personal data (LGPD) and the logs are saved to a file
+    */
+    private String maskEmail(String email) {
+        if (email == null || !email.contains("@")) {
+            return "***";
+        }
+        int atIndex = email.indexOf('@');
+        String prefix = email.substring(0, Math.min(2, atIndex));
+        return prefix + "***" + email.substring(atIndex);
+    }
+
 }

@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Dashboard - Delivery System</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+        .metric-card {
+            border: 1px solid #ddd;
+            padding: 20px;
+            border-radius: 8px;
+            background: #f9f9f9;
+        }
+        .metric-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #2196F3;
+        }
+        .metric-label {
+            color: #666;
+            margin-top: 5px;
+        }
+        .chart-container {
+            width: 100%;
+            height: 300px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Monitoring Dashboard - Delivery System</h1>
+
+    <div class="dashboard-grid">
+        <div class="metric-card">
+            <div class="metric-value" id="orders-total">0</div>
+            <div class="metric-label">Processed Orders</div>
+        </div>
+
+        <div class="metric-card">
+            <div class="metric-value" id="total-revenue">R$ 0.00</div>
+            <div class="metric-label">Total Revenue</div>
+        </div>
+
+        <div class="metric-card">
+            <div class="metric-value" id="users-active">0</div>
+            <div class="metric-label">Active Users</div>
+        </div>
+
+        <div class="metric-card">
+            <div class="metric-value" id="avg-time">0ms</div>
+            <div class="metric-label">Average Response Time</div>
+        </div>
+    </div>
+
+    <div class="dashboard-grid" style="margin-top: 30px;">
+        <div class="metric-card">
+            <h3>Orders by Status</h3>
+            <div class="chart-container">
+                <canvas id="orders-chart"></canvas>
+            </div>
+        </div>
+
+        <div class="metric-card">
+            <h3>System Performance</h3>
+            <div class="chart-container">
+                <canvas id="performance-chart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Fetches the metrics
+        async function fetchMetrics() {
+            try {
+                const response = await fetch('/dashboard/api/metrics');
+                const data = await response.json();
+                updateDashboard(data);
+            } catch (error) {
+                console.error('Error fetching metrics:', error);
+            }
+        }
+
+        // Updates the dashboard
+        function updateDashboard(data) {
+            document.getElementById('orders-total').textContent = Math.round(data.orders_total || 0);
+            document.getElementById('total-revenue').textContent = 'R$ ' + (data.total_revenue || 0).toFixed(2);
+            document.getElementById('users-active').textContent = Math.round(data.active_users || 0);
+            document.getElementById('avg-time').textContent = Math.round(data.avg_order_time || 0) + 'ms';
+
+            updateCharts(data);
+        }
+
+        // Chart setup
+        const ordersChart = new Chart(document.getElementById('orders-chart'), {
+            type: 'doughnut',
+            data: {
+                labels: ['Success', 'Error'],
+                datasets: [{
+                    data: [0, 0],
+                    backgroundColor: ['#4CAF50', '#F44336']
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false
+            }
+        });
+
+        function updateCharts(data) {
+            // Update the orders chart
+            ordersChart.data.datasets[0].data = [
+                data.orders_success || 0,
+                data.orders_error || 0
+            ];
+            ordersChart.update();
+        }
+
+        // Refresh every 5 seconds
+        setInterval(fetchMetrics, 5000);
+
+        // Load initial data
+        fetchMetrics();
+    </script>
+</body>
+</html>
