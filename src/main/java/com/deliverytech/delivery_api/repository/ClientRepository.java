@@ -16,6 +16,9 @@ public interface ClientRepository  extends JpaRepository<Client, Long> {
     // find client by email
     Optional<Client> findByEmail(String email);
 
+    // find active clients
+    List<Client> findByActiveTrue();
+
     // find client by email only if active
     boolean existsByEmailAndActiveTrue(String email);
 
