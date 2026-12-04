@@ -12,6 +12,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.CachePut;
+
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -27,6 +31,11 @@ public class ProductServiceImpl implements ProductService {
     private RestaurantRepository restaurantRepository;
 
     @Override
+    /*
+    We don't cache creations in general because, with the same key,
+    the #id does not exist yet as a parameter.
+    If you want, you can use @CachePut(value = "products", key = "#result.id")
+    */
     public ProductResDTO registerProduct(ProductReqDTO dto) {
         // finding the restaurant by id and throwing an exception if it is not found
         Restaurant restaurant = restaurantRepository.findById(dto.getRestaurantId())
@@ -42,13 +51,20 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     @Transactional(readOnly = true)
+    @Cacheable(value = "products", key = "#id")
     public ProductResDTO findProductById(Long id) {
+        try {
+            Thread.sleep(500);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Product not found: " + id));
         return toResponseDTO(product);
     }
 
     @Override
+    @CachePut(value = "products", key = "#id") // Updates the cache with the new value
     public ProductResDTO updateProduct(Long id, ProductReqDTO dto) {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Product not found: " + id));
@@ -80,6 +96,7 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    @CachePut(value = "products", key = "#id")
     public ProductResDTO toggleAvailability(Long id) {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Product not found: " + id));
