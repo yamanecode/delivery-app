@@ -1,19 +1,17 @@
 package com.deliverytech.delivery_api.repository;
 
-import com.deliverytech.delivery_api.model.Client;
-import com.deliverytech.delivery_api.model.Order;
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import com.deliverytech.delivery_api.enums.OrderStatus;
-
-import org.springframework.stereotype.Repository;
-import org.springframework.data.repository.query.Param;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.jpa.repository.JpaRepository;
-
-import java.util.List; 
-import java.util.Optional;
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import com.deliverytech.delivery_api.model.Client;
+import com.deliverytech.delivery_api.model.Order;
 
 /* The annotation is not required because Spring Data JPA already understands
 automatically that @Repository is not needed here
@@ -47,7 +45,13 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
 
     // Find by order number
-    Order findByOrderNumber(String orderNumber);
+    List<Order> findByOrderStatusInOrderByOrderDateAsc(Collection<OrderStatus> status);
+
+    // Find by order number — Optional avoids a silent null return
+    Optional<Order> findByOrderNumber(String orderNumber);
+
+    // Useful to validate the number is unique before saving, if needed
+    boolean existsByOrderNumber(String orderNumber);
 
     /*
     Find order by ID, fetching the items too (fetch join).
@@ -64,6 +68,9 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     // Find orders by restaurant
     @Query("SELECT p FROM Order p WHERE p.restaurant.id = :restaurantId ORDER BY p.orderDate DESC")
     List<Order> findByRestaurantId(@Param("restaurantId") Long restaurantId);
+
+    // Find a client's orders in a specific status
+    List<Order> findByClientIdAndOrderStatusOrderByOrderDateDesc(Long clientId, OrderStatus orderStatus);
 
     // Report - orders by status
     @Query("SELECT p.orderStatus, COUNT(p) FROM Order p GROUP BY p.orderStatus")
