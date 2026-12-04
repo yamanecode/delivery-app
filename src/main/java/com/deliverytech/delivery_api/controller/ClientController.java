@@ -19,6 +19,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import java.util.List;
@@ -35,6 +41,7 @@ since it uses the "*" expression
 */
 @CrossOrigin(origins = "*")
 @RequiredArgsConstructor
+@Tag(name = "Clients", description = "Client-related operations")
 public class ClientController {
 
     // injecting the client service
@@ -50,6 +57,13 @@ public class ClientController {
     The @Valid annotation validates the client object received in the request body
     through the @RequestBody annotation, which indicates the client object is sent in the request body
     */
+   @Operation(summary = "Register client",
+                description = "Registers a new client in the system"
+   )
+   @ApiResponses({
+       @ApiResponse(responseCode = "201", description = "Client registered successfully"),
+       @ApiResponse(responseCode = "400", description = "Invalid data")
+   })
     public ResponseEntity<ClientResDTO>
     registerClient(@Valid 
         @RequestBody ClientReqDTO dto) {
