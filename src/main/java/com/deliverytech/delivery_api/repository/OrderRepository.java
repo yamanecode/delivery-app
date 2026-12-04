@@ -8,6 +8,8 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Page;
 
 import com.deliverytech.delivery_api.enums.OrderStatus;
 import com.deliverytech.delivery_api.model.Client;
@@ -28,7 +30,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     List<Order> findByClientOrderByOrderDateDesc(Client client);
 
     // Find orders by client ID
-    List<Order> findByClientIdOrderByOrderDateDesc(Long clientId);
+    Page<Order> findByClientIdOrderByOrderDateDesc(Long clientId, Pageable pageable);
 
     /*
     Find orders by client ID, fetching the items too (fetch join).

@@ -42,6 +42,10 @@ public class Order {
     @Enumerated(EnumType.STRING)
     private OrderStatus orderStatus;
 
+    // Address provided by the client when placing the order (OrderReqDTO.deliveryAddress)
+    @Column(length = 200)
+    private String deliveryAddress;
+
     // Relationship with Client
     @ManyToOne
     @JoinColumn(name = "client_id")

@@ -8,11 +8,12 @@ import java.util.stream.Collectors;
 import org.modelmapper.ModelMapper;
 import com.deliverytech.delivery_api.dto.req.ClientReqDTO;
 import com.deliverytech.delivery_api.dto.res.ClientResDTO;
+import com.deliverytech.delivery_api.exception.BusinessException;
+import com.deliverytech.delivery_api.exception.EntityNotFoundException;
 import com.deliverytech.delivery_api.model.Client;
 import com.deliverytech.delivery_api.repository.ClientRepository;
 import com.deliverytech.delivery_api.service.ClientService;
 
-import jakarta.persistence.EntityNotFoundException;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -33,7 +34,7 @@ public class ClientServiceImpl implements ClientService {
     public ClientResDTO registerClient(ClientReqDTO dto) {
         // business rule: email must be unique
         if (clientRepository.findByEmail(dto.getEmail()).isPresent()) {
-            throw new IllegalArgumentException("Email already registered: " + dto.getEmail());
+            throw new BusinessException("Email already registered: " + dto.getEmail());
         }
 
         // converting the DTO into an Entity
@@ -74,7 +75,7 @@ public class ClientServiceImpl implements ClientService {
         // Validate unique email (if it changed)
         if (!client.getEmail().equals(dto.getEmail()) &&
             clientRepository.findByEmail(dto.getEmail()).isPresent()) {
-            throw new IllegalArgumentException("Email already registered: " + dto.getEmail());
+            throw new BusinessException("Email already registered: " + dto.getEmail());
         }
 
         // Update data

@@ -9,6 +9,10 @@ import com.deliverytech.delivery_api.security.JwtUtil;
 import com.deliverytech.delivery_api.security.SecurityUtils;
 import com.deliverytech.delivery_api.service.AuthService;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -22,6 +26,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/auth")
 @CrossOrigin(origins = "*")
+@Tag(name = "Authentication", description = "Endpoints for login, registration and user session management")
 public class AuthController {
     
     @Autowired
@@ -37,6 +42,13 @@ public class AuthController {
     private Long jwtExpiration;
 
     @PostMapping("/login")
+    @Operation(summary = "Log in",
+               description = "Authenticates the user and returns the JWT access token")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Login successful"),
+        @ApiResponse(responseCode = "401", description = "Invalid credentials"),
+        @ApiResponse(responseCode = "400", description = "Invalid request data")
+    })
     public ResponseEntity<?> login(@Valid @RequestBody LoginReqDTO loginRequest) {
         try {
             // Authenticate user
@@ -68,6 +80,12 @@ public class AuthController {
     }
 
     @PostMapping("/register")
+    @Operation(summary = "Register new user",
+               description = "Creates a new user account in the system")
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "User created successfully"),
+        @ApiResponse(responseCode = "400", description = "Invalid data or email already in use")
+    })
     public ResponseEntity<?> register(@Valid @RequestBody RegisterReqDTO registerRequest) {
         try {
             // Check whether the email already exists
@@ -88,6 +106,12 @@ public class AuthController {
     }
 
     @GetMapping("/me")
+    @Operation(summary = "Get logged-in user",
+               description = "Returns the data of the currently authenticated user based on the JWT token")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "User found successfully"),
+        @ApiResponse(responseCode = "401", description = "User not authenticated or invalid token")
+    })
     public ResponseEntity<?> getCurrentUser() {
         try {
             User loggedUser = SecurityUtils.getCurrentUser();

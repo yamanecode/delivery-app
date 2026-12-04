@@ -3,15 +3,22 @@ package com.deliverytech.delivery_api.service.impl;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.deliverytech.delivery_api.dto.req.OrderItemReqDTO;
 import com.deliverytech.delivery_api.dto.req.OrderReqDTO;
 import com.deliverytech.delivery_api.dto.res.OrderResDTO;
 import com.deliverytech.delivery_api.enums.OrderStatus;
+import com.deliverytech.delivery_api.exception.BusinessException;
+import com.deliverytech.delivery_api.exception.EntityNotFoundException;
 import com.deliverytech.delivery_api.model.Client;
 import com.deliverytech.delivery_api.model.OrderItem;
 import com.deliverytech.delivery_api.model.Order;
@@ -23,21 +30,16 @@ import com.deliverytech.delivery_api.repository.ProductRepository;
 import com.deliverytech.delivery_api.repository.RestaurantRepository;
 import com.deliverytech.delivery_api.service.OrderService;
 
-import jakarta.persistence.EntityNotFoundException;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
-import java.util.stream.Collectors;
-import java.lang.reflect.Method;
-
+/*
+ * Exceptions:
+ * - EntityNotFoundException (from our exception package, NOT jakarta.persistence) -> 404
+ * - BusinessException (business rule violated) -> 400
+ * GlobalExceptionHandler only knows these two; anything else becomes a 500.
+ */
 @Service
-@Transactional 
-public class OrderServiceImpl implements OrderService  {
-    
+@Transactional
+public class OrderServiceImpl implements OrderService {
+
     @Autowired
     private OrderRepository orderRepository;
 
@@ -54,117 +56,103 @@ public class OrderServiceImpl implements OrderService  {
     private ModelMapper modelMapper;
 
     @Override
-    @Transactional
     public OrderResDTO createOrder(OrderReqDTO dto) {
         // 1. Validate the client exists and is active
         Client client = clientRepository.findById(dto.getClientId())
-        /*
-        .orElseThrow: if it is not found, it throws an exception
-        using EntityNotFoundException
-        with the message "Client not found"
-        */
-            .orElseThrow(() -> new EntityNotFoundException("Client not found"));
+            .orElseThrow(() -> new EntityNotFoundException("Client", dto.getClientId()));
 
-        /*
-        If it is found, our if condition checks it after orElseThrow:
-        if this client is not active, it throws an exception with a message
-        (!client means it is not active)
-        */
         if (!client.isActive()) {
-            throw new IllegalArgumentException("Inactive client cannot place orders");
+            throw new BusinessException("Inactive client cannot place orders");
         }
 
         // 2. Validate the restaurant exists and is active
         Restaurant restaurant = restaurantRepository.findById(dto.getRestaurantId())
-            .orElseThrow(() -> new EntityNotFoundException("Restaurant not found"));
+            .orElseThrow(() -> new EntityNotFoundException("Restaurant", dto.getRestaurantId()));
 
         if (!restaurant.isActive()) {
-            throw new IllegalArgumentException("Restaurant is not available");
+            throw new BusinessException("Restaurant is not available");
         }
 
-        // 3. Validate that all products exist and are available
+        Order order = new Order();
+
+        // 3. Validate products and build the items with the product's current price
         List<OrderItem> orderItems = new ArrayList<>();
         BigDecimal subtotal = BigDecimal.ZERO;
 
         for (OrderItemReqDTO itemDTO : dto.getItems()) {
             Product product = productRepository.findById(itemDTO.getProductId())
-                .orElseThrow(() -> new EntityNotFoundException("Product not found: " + itemDTO.getProductId()));
+                .orElseThrow(() -> new EntityNotFoundException("Product", itemDTO.getProductId()));
 
             if (!product.isAvailable()) {
-                throw new IllegalArgumentException("Product unavailable: " + product.getName());
+                throw new BusinessException("Product unavailable: " + product.getName());
             }
 
-            if (!product.getRestaurant().getId().equals(dto.getRestaurantId())) {
-                throw new IllegalArgumentException("Product does not belong to the selected restaurant");
+            if (product.getRestaurant() == null
+                    || !product.getRestaurant().getId().equals(restaurant.getId())) {
+                throw new BusinessException("Product does not belong to the selected restaurant");
             }
-        
-    }
 
-        // 4. Calculate the order total
-        BigDecimal deliveryFee = restaurant.getDeliveryFee();
-        BigDecimal totalValue = subtotal.add(deliveryFee);
+            BigDecimal totalPrice = product.getPrice()
+                .multiply(BigDecimal.valueOf(itemDTO.getQuantity()));
 
-        // 5. Save order
-        Order order = new Order();
+            OrderItem item = new OrderItem();
+            item.setOrder(order);
+            item.setProduct(product);
+            item.setQuantity(itemDTO.getQuantity());
+            item.setUnitPrice(product.getPrice());
+            item.setTotalPrice(totalPrice);
+            orderItems.add(item);
+
+            subtotal = subtotal.add(totalPrice);
+        }
+
+        // 4. Calculate the order total (a null fee is treated as zero)
+        BigDecimal deliveryFee = restaurant.getDeliveryFee() != null
+            ? restaurant.getDeliveryFee()
+            : BigDecimal.ZERO;
+
+        // 5. Save the order; items are persisted through the Order.items cascade
+        order.setOrderNumber(generateOrderNumber());
         order.setClient(client);
         order.setRestaurant(restaurant);
         order.setOrderDate(LocalDateTime.now());
-        setOrderStatus(order, OrderStatus.PENDING);
-        setProperty(order, "DeliveryAddress", dto.getDeliveryAddress());
+        order.setOrderStatus(OrderStatus.PENDING);
+        order.setDeliveryAddress(dto.getDeliveryAddress());
+        order.setItems(orderItems);
         order.setSubtotal(subtotal);
         order.setDeliveryFee(deliveryFee);
-        order.setTotalValue(totalValue);
+        order.setTotalValue(subtotal.add(deliveryFee));
 
         Order savedOrder = orderRepository.save(order);
 
-        // 6. Save the order items
-        for (OrderItem item : orderItems) {
-            item.setOrder(savedOrder);
-        }
-        savedOrder.setItems(orderItems);
-
-        // 7. Update stock (if applicable) - Simulation
-        // In a real scenario, the stock would be decremented here
-
-        // 8. Return the created order
         return modelMapper.map(savedOrder, OrderResDTO.class);
     }
 
     @Override
     @Transactional(readOnly = true)
     public OrderResDTO findOrderById(Long id) {
-        Order order = orderRepository.findById(id)
-            .orElseThrow(() -> new EntityNotFoundException("Order not found with ID: " + id));
-
-        return modelMapper.map(order, OrderResDTO.class);
+        return modelMapper.map(findOrder(id), OrderResDTO.class);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<OrderResDTO> findOrdersByClient(Long clientId) {
-        List<Order> orders = orderRepository.findAll().stream()
-            .filter(order -> order.getClient() != null
-                && clientId.equals(order.getClient().getId()))
-            .collect(Collectors.toList());
-
-        return orders.stream()
+        // Filtered query in the database (previously findAll() + in-memory filter)
+        return orderRepository.findByClientIdWithItems(clientId).stream()
             .map(order -> modelMapper.map(order, OrderResDTO.class))
-            .collect(Collectors.toList());
+            .toList();
     }
 
     @Override
     public OrderResDTO updateOrderStatus(Long id, OrderStatus newStatus) {
-        Order order = orderRepository.findById(id)
-            .orElseThrow(() -> new EntityNotFoundException("Order not found"));
+        Order order = findOrder(id);
 
-        // Validate allowed status transitions
-        OrderStatus currentStatus = getOrderStatus(order);
+        OrderStatus currentStatus = order.getOrderStatus();
         if (!isValidTransition(currentStatus, newStatus)) {
-            throw new IllegalArgumentException("Invalid status transition: " +
-            currentStatus + " -> " + newStatus);
+            throw new BusinessException("Invalid status transition: " + currentStatus + " -> " + newStatus);
         }
 
-        setOrderStatus(order, newStatus);
+        order.setOrderStatus(newStatus);
         Order updatedOrder = orderRepository.save(order);
 
         return modelMapper.map(updatedOrder, OrderResDTO.class);
@@ -177,11 +165,9 @@ public class OrderServiceImpl implements OrderService  {
 
         for (OrderItemReqDTO item : items) {
             Product product = productRepository.findById(item.getProductId())
-                .orElseThrow(() -> new EntityNotFoundException("Product not found"));
+                .orElseThrow(() -> new EntityNotFoundException("Product", item.getProductId()));
 
-            BigDecimal subtotalItem = product.getPrice()
-                .multiply(BigDecimal.valueOf(item.getQuantity()));
-            total = total.add(subtotalItem);
+            total = total.add(product.getPrice().multiply(BigDecimal.valueOf(item.getQuantity())));
         }
 
         return total;
@@ -189,69 +175,60 @@ public class OrderServiceImpl implements OrderService  {
 
     @Override
     public void cancelOrder(Long id) {
-        Order order = orderRepository.findById(id)
-            .orElseThrow(() -> new EntityNotFoundException("Order not found"));
+        Order order = findOrder(id);
 
-        OrderStatus currentStatus = getOrderStatus(order);
+        OrderStatus currentStatus = order.getOrderStatus();
         if (!canBeCancelled(currentStatus)) {
-            throw new IllegalArgumentException("Order cannot be cancelled in status: " + currentStatus);
+            throw new BusinessException("Order cannot be cancelled in status: " + currentStatus);
         }
 
-        setOrderStatus(order, OrderStatus.CANCELLED);
+        order.setOrderStatus(OrderStatus.CANCELLED);
         orderRepository.save(order);
     }
 
-    private OrderStatus getOrderStatus(Order order) {
-        Object status = getProperty(order, "Status");
-        return status instanceof OrderStatus ? (OrderStatus) status : null;
+    @Override
+    @Transactional(readOnly = true)
+    public Page<OrderResDTO> listByClient(Long clientId, Pageable pageable) {
+        return orderRepository.findByClientIdOrderByOrderDateDesc(clientId, pageable)
+            .map(p -> modelMapper.map(p, OrderResDTO.class));
     }
 
-    private void setOrderStatus(Order order, OrderStatus status) {
-        setProperty(order, "Status", status);
+    @Override
+    @Transactional(readOnly = true)
+    public Page<OrderResDTO> listMyOrders(String userEmail, Pageable pageable) {
+        Client client = clientRepository.findByEmail(userEmail)
+            .orElseThrow(() -> new EntityNotFoundException("Client not found for the authenticated user"));
+        return listByClient(client.getId(), pageable);
     }
 
-    private Object getProperty(Object target, String property) {
-        try {
-            Method method = target.getClass().getMethod("get" + property);
-            return method.invoke(target);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalArgumentException("Property not found: " + property);
-        }
+    // ---------------------------------------------------------------------
+    // Helpers
+    // ---------------------------------------------------------------------
+
+    private Order findOrder(Long id) {
+        return orderRepository.findById(id)
+            .orElseThrow(() -> new EntityNotFoundException("Order not found with ID: " + id));
     }
 
-    private void setProperty(Object target, String property, Object value) {
-        try {
-            for (Method method : target.getClass().getMethods()) {
-                if (method.getName().equals("set" + property) && method.getParameterCount() == 1) {
-                    method.invoke(target, value);
-                    return;
-                }
-            }
-            throw new NoSuchMethodException(property);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalArgumentException("Property not found: " + property);
-        }
+    // Readable and unique-enough number to identify the order (e.g. PED-1A2B3C4D)
+    private String generateOrderNumber() {
+        return "PED-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
     }
 
     private boolean isValidTransition(OrderStatus currentStatus, OrderStatus newStatus) {
-        // Valid transition logic
-        switch (currentStatus) {
-            case PENDING:
-                return newStatus == OrderStatus.CONFIRMED || newStatus == OrderStatus.CANCELLED;
-            case CONFIRMED:
-                return newStatus == OrderStatus.PREPARING || newStatus == OrderStatus.CANCELLED;
-            case PREPARING:
-                return newStatus == OrderStatus.OUT_FOR_DELIVERY;
-            case OUT_FOR_DELIVERY:
-                return newStatus == OrderStatus.DELIVERED;
-            default:
-                return false;
+        if (currentStatus == null || newStatus == null) {
+            return false;
         }
+        return switch (currentStatus) {
+            case PENDING -> newStatus == OrderStatus.CONFIRMED || newStatus == OrderStatus.CANCELLED;
+            case CONFIRMED -> newStatus == OrderStatus.PREPARING || newStatus == OrderStatus.CANCELLED;
+            case PREPARING -> newStatus == OrderStatus.OUT_FOR_DELIVERY;
+            case OUT_FOR_DELIVERY -> newStatus == OrderStatus.DELIVERED;
+            default -> false;
+        };
     }
 
     private boolean canBeCancelled(OrderStatus status) {
         return status == OrderStatus.PENDING || status == OrderStatus.CONFIRMED;
     }
-
 }
-

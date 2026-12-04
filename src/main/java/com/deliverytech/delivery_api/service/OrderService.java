@@ -8,6 +8,9 @@ import com.deliverytech.delivery_api.dto.req.OrderReqDTO;
 import com.deliverytech.delivery_api.dto.res.OrderResDTO;
 import com.deliverytech.delivery_api.enums.OrderStatus;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Page;
+
 /*
  * Contract for the Order service layer.
  *
@@ -28,5 +31,9 @@ public interface OrderService {
     BigDecimal calculateOrderTotal(List<OrderItemReqDTO> items);
 
     void cancelOrder(Long id);
+
+    Page<OrderResDTO> listByClient(Long clientId, Pageable pageable);
+
+    Page<OrderResDTO> listMyOrders(String userEmail, Pageable pageable);
 
 }

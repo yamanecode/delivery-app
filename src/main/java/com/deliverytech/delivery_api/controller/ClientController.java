@@ -84,16 +84,8 @@ public class ClientController {
     Find client by ID
     */
     @GetMapping("/{id}")
-    public ResponseEntity<?> findById(@PathVariable Long id,
-        @Valid @RequestBody ClientReqDTO dto
-    ) {
-        ClientResDTO client = clientService.updateClient(id, dto);
-
-        if (client != null) {
-            return ResponseEntity.ok(client);
-        } else {
-            return ResponseEntity.notFound().build();
-        }
+    public ResponseEntity<ClientResDTO> findById(@PathVariable Long id) {
+        return ResponseEntity.ok(clientService.findClientById(id));
     }
 
     /*
