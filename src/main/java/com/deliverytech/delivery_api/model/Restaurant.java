@@ -5,6 +5,7 @@ import lombok.Data;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.time.LocalDateTime;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
@@ -20,8 +21,14 @@ public class Restaurant {
     private String address;
     private String phone;
     private BigDecimal deliveryFee;
+    private Integer deliveryTime;
+    private String openingHours;
     private boolean active;
     private BigDecimal rating;
+
+    /* Registration date and time of the restaurant, filled in automatically */
+    @Column
+    private LocalDateTime registrationDate;
 
     // Relationships with Order and Product,
     // handled with @JsonIgnore to avoid serialization problems
@@ -32,5 +39,11 @@ public class Restaurant {
     @JsonIgnore
     @OneToMany(mappedBy = "restaurant")
     private List<Product> products;
+
+    // Automatically sets the registration date before persisting
+    @PrePersist
+    protected void onPrePersist() {
+        this.registrationDate = LocalDateTime.now();
+    }
 
 }
