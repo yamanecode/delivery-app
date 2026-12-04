@@ -1,0 +1,70 @@
+# Application info
+info:
+  app:
+    name: Delivery System
+    description: REST API for a delivery system with observability
+    version: 1.0.0
+    encoding: UTF-8
+    java:
+      version: 21
+  team:
+    name: Development Team
+    email: dev@delivery.com
+
+# Consolidated Spring Boot Actuator and Tracing configuration
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,loggers
+      base-path: /actuator
+      cors:
+        allowed-origins: "*" # put a trusted IP here
+        allowed-methods: GET,POST
+  endpoint:
+    health:
+      show-details: always
+      show-components: always
+    info:
+      enabled: true
+    metrics:
+      enabled: true
+    prometheus:
+      enabled: true
+  health:
+    diskspace:
+      enabled: true
+      threshold: 10GB
+    db:
+      enabled: true
+  info:
+    env:
+      enabled: true
+    git:
+      mode: full
+    build:
+      enabled: true
+  # Tracing settings (now inside the same management block)
+  tracing:
+    sampling:
+      probability: 1.0
+  zipkin:
+    tracing:
+      endpoint: "http://localhost:9411/api/v2/spans"
+
+# Security configuration for the endpoints
+#  The security configuration for the Actuator endpoints is consolidated here.
+#  The user and password can be set through environment variables or directly in this file.
+#  The roles can be adjusted as needed.
+#  Remember to replace the name and password values with environment variables
+#  (in the .env) or secure values before going to production.
+spring:
+  security:
+    user:
+      name: # ${ACTUATOR_USER}
+      password: # ${ACTUATOR_PASSWORD}
+      roles: ACTUATOR
+
+jwt:
+  secret: ${JWT_SECRET}
+  expiration: ${JWT_EXPIRATION}
