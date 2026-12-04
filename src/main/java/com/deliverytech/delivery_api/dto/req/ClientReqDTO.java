@@ -1,5 +1,6 @@
 package com.deliverytech.delivery_api.dto.req;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.*;
 
 public class ClientReqDTO {
@@ -26,6 +27,12 @@ public class ClientReqDTO {
     private String phone;
 
     @NotBlank(message = "Address is required")
+    /*
+        We use the @Schema annotation to generate
+        example descriptions for our DTOs
+    */
+    @Schema(description = "Client's full address",
+            example = "123 Flower Street - Downtown")
     @Size(max = 200, message = "Address must have at most 200 characters")
     private String address;
 
